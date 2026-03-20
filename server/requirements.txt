@@ -1,5 +1,7 @@
 deepagents>=0.4.11
+fastapi>=0.115.0
 langgraph>=1.1.2
 langgraph-cli[inmem]>=0.3.0
 langchain-openai>=0.4.0
 python-dotenv>=1.1.0
+uvicorn>=0.32.0
