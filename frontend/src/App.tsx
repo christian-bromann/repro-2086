@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from "react";
-import { useStream } from "@langchain/react";
+import { FetchStreamTransport, useStream } from "@langchain/react";
 import type { PythonDeepAgent } from "./deep-agent-type";
 import { AIMessage } from "langchain";
 
-const AGENT_URL = "http://localhost:2024";
+const STREAM_URL = "http://localhost:8000/stream";
 
 interface SubagentDebugInfo {
   timestamp: string;
@@ -22,11 +22,16 @@ export default function App() {
   const [debugSnapshots, setDebugSnapshots] = useState<SubagentDebugInfo[]>([]);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const stream = useStream<PythonDeepAgent>({
-    apiUrl: AGENT_URL,
-    assistantId: "repro_agent",
-    filterSubagentMessages: true,
-  });
+  const stream = useStream<PythonDeepAgent>(
+    {
+      transport: new FetchStreamTransport({
+        apiUrl: STREAM_URL,
+      }),
+      // Runtime supports this for custom transports, but the published type
+      // for this package version does not include it yet.
+      filterSubagentMessages: true,
+    } as any,
+  );
 
   useEffect(() => {
     if (stream.isLoading) {

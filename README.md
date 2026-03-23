@@ -2,6 +2,10 @@
 
 Minimal reproduction for [langchain-ai/deepagents#2086](https://github.com/langchain-ai/deepagents/issues/2086).
 
+This version uses a thin FastAPI SSE layer instead of `langgraph dev`, so the
+frontend consumes a direct `deepagents` stream over HTTP rather than the
+LangGraph dev server's hidden transport adapter.
+
 ## Problem
 
 When using Python `deepagents` with React `useStream(...)` and `streamSubgraphs: true` / `filterSubagentMessages: true`:
@@ -17,7 +21,8 @@ When using Python `deepagents` with React `useStream(...)` and `streamSubgraphs:
 repro-2086/
 ├── server/
 │   ├── agent.py            # Deep agent with a "worker" subagent
-│   ├── langgraph.json      # LangGraph CLI config
+│   ├── main.py             # FastAPI SSE bridge for agent.astream(...)
+│   ├── langgraph.json      # Left here for reference; unused by the repro
 │   ├── requirements.txt    # Python dependencies
 │   └── .env.example        # Required env vars
 ├── frontend/
@@ -40,7 +45,7 @@ repro-2086/
 - An OpenAI API key
 - A LangSmith API key (free at https://smith.langchain.com)
 
-## Setup & Run
+## Setup
 
 ### 1. Server
 
@@ -54,12 +59,7 @@ cp .env.example .env
 uv venv --python 3.11 .venv
 source .venv/bin/activate
 uv pip install -r requirements.txt
-
-# Start the LangGraph dev server on port 2024
-langgraph dev
 ```
-
-The agent server will start at `http://localhost:2024`.
 
 ### 2. Frontend
 
@@ -68,8 +68,25 @@ cd frontend
 
 # Install dependencies
 npm install
+```
 
-# Start Vite dev server on port 5173
+## Run
+
+Open two terminals.
+
+### Terminal 1: start the FastAPI server
+
+```bash
+cd server
+uv run uvicorn main:app --reload --port 8000
+```
+
+The server will start at `http://localhost:8000`.
+
+### Terminal 2: start the frontend
+
+```bash
+cd frontend
 npm run dev
 ```
 
@@ -77,13 +94,20 @@ Open `http://localhost:5173` in your browser.
 
 ## Reproducing the Bug
 
-1. Make sure both server and frontend are running.
-2. In the chat input, type:
-   > Use the worker subagent once and return the number.
-3. Click **Send** and watch the **Debug Panel** on the right side.
-4. Observe:
+1. Start the server with `uv run uvicorn main:app --reload --port 8000`.
+2. Start the frontend with `npm run dev`.
+3. Open `http://localhost:5173`.
+4. In the chat input, submit this exact prompt:
+
+   ```text
+   Use the worker subagent once and return the number.
+   ```
+
+5. Click **Send** and watch the **Debug Panel** on the right side.
+6. Observe:
    - `stream.subagents.size` stays at **0** (shown in red)
    - `stream.activeSubagents.length` stays at **0** (shown in red)
+   - `getSubagentsByMessage(...)` stays empty
    - The **Verdict** section confirms the bug when no subagent data is captured
    - Debug snapshots are taken every 500ms during the run and logged with timestamps
 
@@ -107,11 +131,12 @@ At least one of these should be true while the subagent is running:
 ### Server
 - Python >= 3.11 (tested with 3.11.14)
 - `deepagents==0.4.12`
+- `fastapi`
 - `langgraph==1.1.3`
 - `langchain-openai==1.1.11`
 
 ### Frontend
-- `@langchain/langgraph-sdk@^1.7.4`
-- `@langchain/core@^1.1.34`
-- `@langchain/react@^0.1.0`
+- `langchain@^1.2.35`
+- `@langchain/langgraph-sdk@^1.7.5`
+- `@langchain/react@^0.2.0`
 - `react@^19.2.3`
